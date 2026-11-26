@@ -6,5 +6,14 @@ spring:
     driver-class-name: org.h2.Driver
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: validate
     open-in-view: false
+  flyway:
+    enabled: true
+app:
+  security:
+    jwt:
+      secret: test-only-jwt-secret-at-least-32-bytes-long
+      issuer: turnos-api
+    cors:
+      allowed-origins: ""

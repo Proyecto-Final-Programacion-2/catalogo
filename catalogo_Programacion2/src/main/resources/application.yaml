@@ -2,6 +2,7 @@ spring:
   application:
     name: catalogo_Programacion2
   datasource:
+    # Credenciales y URL de la base llegan desde el entorno, no desde codigo fuente.
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}
@@ -12,3 +13,27 @@ spring:
     open-in-view: false
 server:
   port: ${SERVER_PORT:8081}
+app:
+  security:
+    jwt:
+      # Debe ser exactamente la misma clave e issuer configurados en Turnos.
+      secret: ${JWT_SECRET}
+      issuer: turnos-api
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  catedra:
+    group-id: ${CATEDRA_GROUP_ID:}
+    rest:
+      base-url: ${CATEDRA_REST_BASE_URL:}
+      technical-jwt: ${CATEDRA_TECHNICAL_JWT:}
+    redis:
+      host: ${CATEDRA_REDIS_HOST:}
+      port: ${CATEDRA_REDIS_PORT:6379}
+      username: ${CATEDRA_REDIS_USERNAME:}
+      password: ${CATEDRA_REDIS_PASSWORD:}
+      read-namespace: ${CATEDRA_REDIS_READ_NAMESPACE:catedra:sync:*}
+      write-namespace: ${CATEDRA_REDIS_WRITE_NAMESPACE:}
+    kafka:
+      bootstrap-servers: ${CATEDRA_KAFKA_BOOTSTRAP_SERVERS:}
+      consumer-group-id: ${CATEDRA_KAFKA_CONSUMER_GROUP_ID:}
+      catalog-topic: ${CATEDRA_KAFKA_CATALOG_TOPIC:}
