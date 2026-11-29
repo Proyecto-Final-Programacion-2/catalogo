@@ -26,6 +26,8 @@ app:
     rest:
       base-url: ${CATEDRA_REST_BASE_URL:}
       technical-jwt: ${CATEDRA_TECHNICAL_JWT:}
+      connect-timeout: ${CATEDRA_REST_CONNECT_TIMEOUT:3s}
+      read-timeout: ${CATEDRA_REST_READ_TIMEOUT:5s}
     redis:
       host: ${CATEDRA_REDIS_HOST:}
       port: ${CATEDRA_REDIS_PORT:6379}
