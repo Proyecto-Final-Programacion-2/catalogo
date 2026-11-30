@@ -61,13 +61,17 @@ public class ProfessionalJpaEntity {
         // El dominio recibe el ID de la categoría, no una referencia de infraestructura.
         return new Professional(
             id,
-            categoryId,
+            categoryId != null ? categoryId : category.toDomain().id(),
             firstName,
             lastName,
             enabled,
             createdAt,
             updatedAt
         );
+    }
+
+    String categoryName() {
+        return category.toDomain().name();
     }
 
 }

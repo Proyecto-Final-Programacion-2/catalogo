@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -62,6 +63,24 @@ class CatalogoProgramacion2ApplicationTests {
         mockMvc.perform(get("/api/protected")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void searchesProfessionalsFromLocalCatalogAndValidatesPagination() throws Exception {
+        String validToken = createToken(Instant.now().plusSeconds(60), List.of("ROLE_USER"));
+
+        mockMvc.perform(get("/api/professionals")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken)
+                .param("page", "0")
+                .param("size", "20"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content").isArray())
+            .andExpect(jsonPath("$.totalElements").value(0));
+
+        mockMvc.perform(get("/api/professionals")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken)
+                .param("size", "101"))
+            .andExpect(status().isBadRequest());
     }
 
     private String createToken(Instant expiresAt, List<String> authorities) {

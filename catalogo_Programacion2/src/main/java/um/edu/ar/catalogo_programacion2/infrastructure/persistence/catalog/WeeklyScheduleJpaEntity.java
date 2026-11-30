@@ -73,7 +73,7 @@ public class WeeklyScheduleJpaEntity {
     WeeklySchedule toDomain() {
         return new WeeklySchedule(
             id,
-            professionalId,
+            professionalId != null ? professionalId : professional.toDomain().id(),
             dayOfWeek,
             startTime,
             endTime,
