@@ -2,14 +2,15 @@ package um.edu.ar.catalogo_programacion2.infrastructure.persistence.catalog;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import um.edu.ar.catalogo_programacion2.application.integration.CatedraSnapshot;
 import um.edu.ar.catalogo_programacion2.application.integration.CatalogIncrementalStore;
+import um.edu.ar.catalogo_programacion2.application.integration.CatalogSnapshotStore;
 import um.edu.ar.catalogo_programacion2.application.integration.CatalogUpdatedEvent;
 import um.edu.ar.catalogo_programacion2.application.integration.VersionedCatalogChanges;
 import um.edu.ar.catalogo_programacion2.domain.catalog.model.CatalogVersion;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 
 @Component
 public class JpaCatalogIncrementalStore implements CatalogIncrementalStore {
@@ -19,19 +20,22 @@ public class JpaCatalogIncrementalStore implements CatalogIncrementalStore {
     private final SpringDataWeeklyScheduleRepository scheduleRepository;
     private final SpringDataCatalogSyncStateRepository syncStateRepository;
     private final SpringDataProcessedCatalogEventRepository processedEventRepository;
+    private final CatalogSnapshotStore catalogSnapshotStore;
 
     public JpaCatalogIncrementalStore(
         SpringDataProfessionalCategoryRepository categoryRepository,
         SpringDataProfessionalRepository professionalRepository,
         SpringDataWeeklyScheduleRepository scheduleRepository,
         SpringDataCatalogSyncStateRepository syncStateRepository,
-        SpringDataProcessedCatalogEventRepository processedEventRepository
+        SpringDataProcessedCatalogEventRepository processedEventRepository,
+        CatalogSnapshotStore catalogSnapshotStore
     ) {
         this.categoryRepository = categoryRepository;
         this.professionalRepository = professionalRepository;
         this.scheduleRepository = scheduleRepository;
         this.syncStateRepository = syncStateRepository;
         this.processedEventRepository = processedEventRepository;
+        this.catalogSnapshotStore = catalogSnapshotStore;
     }
 
     @Override
@@ -97,6 +101,24 @@ public class JpaCatalogIncrementalStore implements CatalogIncrementalStore {
         }
 
         syncState.update(new CatalogVersion(finalVersion, publishedAt));
+        processedEventRepository.saveAndFlush(new ProcessedCatalogEventJpaEntity(event));
+    }
+
+    @Override
+    @Transactional
+    public void replaceWithSnapshotAndRecordEvent(CatedraSnapshot snapshot, CatalogUpdatedEvent event) {
+        CatalogSyncStateJpaEntity syncState = lockSyncState();
+        if (processedEventRepository.existsById(event.eventId())) {
+            return;
+        }
+        long currentVersion = syncState.toDomain().version();
+        if (snapshot.snapshotVersion() < event.newVersion() || snapshot.snapshotVersion() < currentVersion) {
+            throw new IllegalStateException(
+                "Fetched snapshot is older than the required event or current local catalog version."
+            );
+        }
+
+        catalogSnapshotStore.replaceSnapshot(snapshot);
         processedEventRepository.saveAndFlush(new ProcessedCatalogEventJpaEntity(event));
     }
 

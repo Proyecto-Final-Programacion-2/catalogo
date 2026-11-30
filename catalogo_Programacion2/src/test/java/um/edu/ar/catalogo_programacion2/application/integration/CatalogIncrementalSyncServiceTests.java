@@ -6,7 +6,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -24,6 +23,7 @@ class CatalogIncrementalSyncServiceTests {
     void appliesAllMissingVersionsInOrderInOneStoreOperation() {
         CatedraSyncReadPort remote = mock(CatedraSyncReadPort.class);
         CatalogIncrementalStore local = mock(CatalogIncrementalStore.class);
+        CatedraCatalogPort rest = mock(CatedraCatalogPort.class);
         CatalogUpdatedEvent event = event(2);
         when(local.isEventProcessed(event.eventId())).thenReturn(false);
         when(local.currentVersion()).thenReturn(0L);
@@ -33,7 +33,7 @@ class CatalogIncrementalSyncServiceTests {
         when(remote.readChangedEntities(changes(1))).thenReturn(emptyEntities());
         when(remote.readChangedEntities(changes(2))).thenReturn(emptyEntities());
 
-        new CatalogIncrementalSyncService(remote, local).process(event);
+        new CatalogIncrementalSyncService(remote, local, rest).process(event);
 
         verify(local).applyIncremental(eq(event), eq(0L), eq(2L), eq(PUBLISHED_AT),
             argThat(batch -> batch.size() == 2
@@ -45,10 +45,11 @@ class CatalogIncrementalSyncServiceTests {
     void ignoresDuplicateEventWithoutReadingRedisOrWritingAgain() {
         CatedraSyncReadPort remote = mock(CatedraSyncReadPort.class);
         CatalogIncrementalStore local = mock(CatalogIncrementalStore.class);
+        CatedraCatalogPort rest = mock(CatedraCatalogPort.class);
         CatalogUpdatedEvent event = event(2);
         when(local.isEventProcessed(event.eventId())).thenReturn(true);
 
-        new CatalogIncrementalSyncService(remote, local).process(event);
+        new CatalogIncrementalSyncService(remote, local, rest).process(event);
 
         verifyNoInteractions(remote);
         verify(local, never()).currentVersion();
@@ -62,17 +63,21 @@ class CatalogIncrementalSyncServiceTests {
     }
 
     @Test
-    void refusesIncrementalSyncWhenRedisHistoryNoLongerCoversLocalVersion() {
+    void replacesLocalCopyWithSnapshotWhenRedisHistoryNoLongerCoversLocalVersion() {
         CatedraSyncReadPort remote = mock(CatedraSyncReadPort.class);
         CatalogIncrementalStore local = mock(CatalogIncrementalStore.class);
+        CatedraCatalogPort rest = mock(CatedraCatalogPort.class);
         CatalogUpdatedEvent event = event(2);
+        CatedraSnapshot snapshot = snapshot(2);
         when(local.isEventProcessed(event.eventId())).thenReturn(false);
         when(local.currentVersion()).thenReturn(0L);
         when(remote.readMetadata()).thenReturn(new CatalogSyncMetadata(2, 1, PUBLISHED_AT));
+        when(rest.fetchSnapshot()).thenReturn(snapshot);
 
-        assertThatThrownBy(() -> new CatalogIncrementalSyncService(remote, local).process(event))
-            .isInstanceOf(CatalogHistoryUnavailableException.class)
-            .hasMessageContaining("full snapshot");
+        new CatalogIncrementalSyncService(remote, local, rest).process(event);
+
+        verify(rest).fetchSnapshot();
+        verify(local).replaceWithSnapshotAndRecordEvent(snapshot, event);
         verify(local, never()).applyIncremental(
             org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.anyLong(),
@@ -80,6 +85,45 @@ class CatalogIncrementalSyncServiceTests {
             org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.anyList()
         );
+    }
+
+    @Test
+    void leavesEventUnprocessedWhenFetchedSnapshotIsOlderThanEvent() {
+        CatedraSyncReadPort remote = mock(CatedraSyncReadPort.class);
+        CatalogIncrementalStore local = mock(CatalogIncrementalStore.class);
+        CatedraCatalogPort rest = mock(CatedraCatalogPort.class);
+        CatalogUpdatedEvent event = event(2);
+        when(local.isEventProcessed(event.eventId())).thenReturn(false);
+        when(local.currentVersion()).thenReturn(0L);
+        when(remote.readMetadata()).thenReturn(new CatalogSyncMetadata(2, 1, PUBLISHED_AT));
+        when(rest.fetchSnapshot()).thenReturn(snapshot(1));
+
+        assertThatThrownBy(() ->
+            new CatalogIncrementalSyncService(remote, local, rest).process(event))
+            .isInstanceOf(CatalogHistoryUnavailableException.class)
+            .hasMessageContaining("older than the Kafka event");
+        verify(local, never()).replaceWithSnapshotAndRecordEvent(
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any()
+        );
+    }
+
+    @Test
+    void fallsBackToSnapshotWhenRedisChangeRecordIsMissing() {
+        CatedraSyncReadPort remote = mock(CatedraSyncReadPort.class);
+        CatalogIncrementalStore local = mock(CatalogIncrementalStore.class);
+        CatedraCatalogPort rest = mock(CatedraCatalogPort.class);
+        CatalogUpdatedEvent event = event(2);
+        CatedraSnapshot snapshot = snapshot(2);
+        when(local.isEventProcessed(event.eventId())).thenReturn(false);
+        when(local.currentVersion()).thenReturn(0L);
+        when(remote.readMetadata()).thenReturn(new CatalogSyncMetadata(2, 0, PUBLISHED_AT));
+        when(remote.readChanges(1)).thenThrow(new CatalogHistoryUnavailableException("missing changes"));
+        when(rest.fetchSnapshot()).thenReturn(snapshot);
+
+        new CatalogIncrementalSyncService(remote, local, rest).process(event);
+
+        verify(local).replaceWithSnapshotAndRecordEvent(snapshot, event);
     }
 
     private CatalogUpdatedEvent event(long version) {
@@ -99,5 +143,9 @@ class CatalogIncrementalSyncServiceTests {
 
     private ChangedCatalogEntities emptyEntities() {
         return new ChangedCatalogEntities(Map.of(), Map.of(), Map.of());
+    }
+
+    private CatedraSnapshot snapshot(long version) {
+        return new CatedraSnapshot(version, PUBLISHED_AT, java.util.List.of(), java.util.List.of(), java.util.List.of());
     }
 }

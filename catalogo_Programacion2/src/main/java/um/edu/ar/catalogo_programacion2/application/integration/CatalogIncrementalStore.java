@@ -18,4 +18,6 @@ public interface CatalogIncrementalStore {
         Instant publishedAt,
         List<VersionedCatalogChanges> changes
     );
+
+    void replaceWithSnapshotAndRecordEvent(CatedraSnapshot snapshot, CatalogUpdatedEvent event);
 }

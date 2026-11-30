@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import um.edu.ar.catalogo_programacion2.application.integration.CatalogChanges;
+import um.edu.ar.catalogo_programacion2.application.integration.CatedraSnapshot;
 import um.edu.ar.catalogo_programacion2.application.integration.CatalogUpdatedEvent;
 import um.edu.ar.catalogo_programacion2.application.integration.ChangedCatalogEntities;
 import um.edu.ar.catalogo_programacion2.application.integration.VersionedCatalogChanges;
@@ -76,5 +77,30 @@ class CatalogIncrementalStoreTests {
 
         assertThat(syncStateRepository.findById(1).orElseThrow().toDomain().version()).isEqualTo(1);
         assertThat(processedEventRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void atomicallyReplacesCatalogAndRecordsEventAfterHistoryGap() {
+        CatalogUpdatedEvent event = new CatalogUpdatedEvent(
+            "snapshot-recovery-event",
+            "CatalogUpdated",
+            3,
+            PUBLISHED_AT,
+            "catedra",
+            1
+        );
+        CatedraSnapshot snapshot = new CatedraSnapshot(
+            4,
+            PUBLISHED_AT,
+            List.of(),
+            List.of(),
+            List.of()
+        );
+
+        incrementalStore.replaceWithSnapshotAndRecordEvent(snapshot, event);
+
+        assertThat(syncStateRepository.findById(1).orElseThrow().toDomain())
+            .isEqualTo(new CatalogVersion(4, PUBLISHED_AT));
+        assertThat(processedEventRepository.existsById(event.eventId())).isTrue();
     }
 }

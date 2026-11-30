@@ -9,6 +9,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Component;
 import um.edu.ar.catalogo_programacion2.application.integration.CatalogChanges;
+import um.edu.ar.catalogo_programacion2.application.integration.CatalogHistoryUnavailableException;
 import um.edu.ar.catalogo_programacion2.application.integration.CatalogSyncMetadata;
 import um.edu.ar.catalogo_programacion2.application.integration.CatedraSyncReadPort;
 import um.edu.ar.catalogo_programacion2.application.integration.ChangedCatalogEntities;
@@ -87,8 +88,7 @@ public class CatedraRedisReadAdapter implements CatedraSyncReadPort {
         try {
             String json = valueOperations().get("catedra:sync:changes:" + version);
             if (json == null) {
-                throw new CatedraRedisException(
-                    CatedraRedisException.Kind.MISSING_DATA,
+                throw new CatalogHistoryUnavailableException(
                     "Redis change record is unavailable for version " + version + "."
                 );
             }
