@@ -29,6 +29,9 @@ public class WeeklyScheduleJpaEntity {
     @JoinColumn(name = "professional_id", nullable = false)
     private ProfessionalJpaEntity professional;
 
+    @Column(name = "professional_id", insertable = false, updatable = false)
+    private Long professionalId;
+
     // Evita persistir ordinales numéricos que podrían cambiar al reordenar el enum.
     @Enumerated(EnumType.STRING)
     @Column(name = "day_of_week", nullable = false, length = 10)
@@ -70,7 +73,7 @@ public class WeeklyScheduleJpaEntity {
     WeeklySchedule toDomain() {
         return new WeeklySchedule(
             id,
-            professional.getId(),
+            professionalId,
             dayOfWeek,
             startTime,
             endTime,

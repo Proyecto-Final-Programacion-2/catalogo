@@ -26,6 +26,9 @@ public class ProfessionalJpaEntity {
     @JoinColumn(name = "category_id", nullable = false)
     private ProfessionalCategoryJpaEntity category;
 
+    @Column(name = "category_id", insertable = false, updatable = false)
+    private Long categoryId;
+
     @Column(name = "first_name", nullable = false, length = 100)
     private String firstName;
 
@@ -58,7 +61,7 @@ public class ProfessionalJpaEntity {
         // El dominio recibe el ID de la categoría, no una referencia de infraestructura.
         return new Professional(
             id,
-            category.getId(),
+            categoryId,
             firstName,
             lastName,
             enabled,
@@ -67,7 +70,4 @@ public class ProfessionalJpaEntity {
         );
     }
 
-    Long getId() {
-        return id;
-    }
 }

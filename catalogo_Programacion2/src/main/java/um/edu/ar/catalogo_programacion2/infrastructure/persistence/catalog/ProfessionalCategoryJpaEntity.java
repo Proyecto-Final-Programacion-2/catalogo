@@ -50,7 +50,4 @@ public class ProfessionalCategoryJpaEntity {
         return new ProfessionalCategory(id, name, description, enabled, createdAt, updatedAt);
     }
 
-    Long getId() {
-        return id;
-    }
 }

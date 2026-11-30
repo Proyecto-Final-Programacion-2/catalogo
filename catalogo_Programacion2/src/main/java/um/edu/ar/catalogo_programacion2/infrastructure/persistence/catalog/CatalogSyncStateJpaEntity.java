@@ -37,4 +37,9 @@ public class CatalogSyncStateJpaEntity {
     CatalogVersion toDomain() {
         return new CatalogVersion(version, updatedAt);
     }
+
+    void update(CatalogVersion catalogVersion) {
+        this.version = catalogVersion.version();
+        this.updatedAt = catalogVersion.updatedAt();
+    }
 }
