@@ -7,6 +7,7 @@ import org.springframework.kafka.support.Acknowledgment;
 import um.edu.ar.catalogo_programacion2.application.integration.CatalogIncrementalSyncService;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -74,6 +75,29 @@ class CatalogUpdatedKafkaListenerTests {
 
         assertThatThrownBy(() -> listener.onCatalogUpdated(record, acknowledgment))
             .isInstanceOf(IllegalArgumentException.class);
+
+        verify(acknowledgment, never()).acknowledge();
+    }
+
+    @Test
+    void doesNotAcknowledgeWhenIncrementalOrSnapshotPersistenceThrows() {
+        ConsumerRecord<String, String> record = record("7", """
+            {
+              "eventId": "event-7",
+              "eventType": "CatalogUpdated",
+              "newVersion": 7,
+              "occurredAt": "2026-09-10T13:44:59Z",
+              "source": "catedra",
+              "schemaVersion": 1
+            }
+            """);
+        doThrow(new IllegalStateException("persistence failed"))
+            .when(syncService)
+            .process(org.mockito.ArgumentMatchers.any());
+
+        assertThatThrownBy(() -> listener.onCatalogUpdated(record, acknowledgment))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("persistence failed");
 
         verify(acknowledgment, never()).acknowledge();
     }

@@ -126,6 +126,32 @@ class CatalogIncrementalSyncServiceTests {
         verify(local).replaceWithSnapshotAndRecordEvent(snapshot, event);
     }
 
+    @Test
+    void staleNotificationIsRecordedWithoutRedisReadsOrCatalogMutation() {
+        CatedraSyncReadPort remote = mock(CatedraSyncReadPort.class);
+        CatalogIncrementalStore local = mock(CatalogIncrementalStore.class);
+        CatedraCatalogPort rest = mock(CatedraCatalogPort.class);
+        CatalogUpdatedEvent event = event(2);
+        when(local.isEventProcessed(event.eventId())).thenReturn(false);
+        when(local.currentVersion()).thenReturn(2L);
+
+        new CatalogIncrementalSyncService(remote, local, rest).process(event);
+
+        verify(local).recordProcessedEvent(event);
+        verifyNoInteractions(remote);
+        verify(local, never()).applyIncremental(
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.anyLong(),
+            org.mockito.ArgumentMatchers.anyLong(),
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.anyList()
+        );
+        verify(local, never()).replaceWithSnapshotAndRecordEvent(
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any()
+        );
+    }
+
     private CatalogUpdatedEvent event(long version) {
         return new CatalogUpdatedEvent(
             "event-" + version,
