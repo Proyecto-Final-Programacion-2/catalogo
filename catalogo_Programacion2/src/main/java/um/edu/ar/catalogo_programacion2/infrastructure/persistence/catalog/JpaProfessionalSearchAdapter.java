@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Component
 public class JpaProfessionalSearchAdapter implements ProfessionalSearchPort {
@@ -75,5 +76,32 @@ public class JpaProfessionalSearchAdapter implements ProfessionalSearchPort {
             professionals.getTotalElements(),
             professionals.getTotalPages()
         );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ProfessionalSearchItem> findById(Long professionalId) {
+        Optional<ProfessionalJpaEntity> professional = professionalRepository.findById(professionalId);
+        if (professional.isEmpty()) {
+            return Optional.empty();
+        }
+        ProfessionalJpaEntity entity = professional.get();
+        var domain = entity.toDomain();
+        var schedules = scheduleRepository
+            .findAllByProfessional_IdInAndEnabledTrueOrderByProfessional_IdAscDayOfWeekAscStartTimeAsc(
+                List.of(professionalId)
+            )
+            .stream()
+            .map(schedule -> schedule.toDomain())
+            .toList();
+        return Optional.of(new ProfessionalSearchItem(
+            domain.id(),
+            domain.categoryId(),
+            entity.categoryName(),
+            domain.firstName(),
+            domain.lastName(),
+            domain.enabled(),
+            schedules
+        ));
     }
 }

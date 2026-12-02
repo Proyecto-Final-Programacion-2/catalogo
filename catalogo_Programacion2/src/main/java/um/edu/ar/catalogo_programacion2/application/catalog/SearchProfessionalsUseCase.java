@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.Locale;
+import java.util.Optional;
 
 @Service
 public class SearchProfessionalsUseCase {
@@ -48,5 +49,12 @@ public class SearchProfessionalsUseCase {
             availableOn == null ? null : availableOn.getDayOfWeek()
         );
         return professionalSearchPort.search(criteria, page, size);
+    }
+
+    public Optional<ProfessionalSearchItem> findById(Long professionalId) {
+        if (professionalId == null || professionalId < 1) {
+            throw new IllegalArgumentException("professionalId must be positive.");
+        }
+        return professionalSearchPort.findById(professionalId);
     }
 }

@@ -109,4 +109,41 @@ class ProfessionalSearchTests {
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("categoryId");
     }
+
+    @Test
+    void findsProfessionalByIdWithEnabledSchedules() {
+        ProfessionalCategory category = new ProfessionalCategory(
+            902L, "Diagnostico", "Estudios", true, CREATED_AT, CREATED_AT
+        );
+        categoryRepository.saveAndFlush(new ProfessionalCategoryJpaEntity(category));
+        Professional ana = new Professional(
+            902L, category.id(), "Lucia", "Perez", true, CREATED_AT, CREATED_AT
+        );
+        professionalRepository.saveAndFlush(new ProfessionalJpaEntity(
+            ana,
+            categoryRepository.getReferenceById(category.id())
+        ));
+        scheduleRepository.saveAndFlush(new WeeklyScheduleJpaEntity(
+            new WeeklySchedule(
+                902L,
+                ana.id(),
+                DayOfWeek.TUESDAY,
+                LocalTime.of(10, 0),
+                LocalTime.of(13, 0),
+                20,
+                true,
+                CREATED_AT,
+                CREATED_AT
+            ),
+            professionalRepository.getReferenceById(ana.id())
+        ));
+
+        var result = searchProfessionals.findById(ana.id());
+
+        assertThat(result).isPresent();
+        assertThat(result.orElseThrow().categoryName()).isEqualTo("Diagnostico");
+        assertThat(result.orElseThrow().schedules()).singleElement()
+            .extracting(schedule -> schedule.dayOfWeek())
+            .isEqualTo(DayOfWeek.TUESDAY);
+    }
 }
