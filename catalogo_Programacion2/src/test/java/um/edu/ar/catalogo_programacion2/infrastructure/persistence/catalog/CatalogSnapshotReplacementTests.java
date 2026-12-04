@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 import um.edu.ar.catalogo_programacion2.application.integration.CatedraSnapshot;
 import um.edu.ar.catalogo_programacion2.domain.catalog.model.CatalogVersion;
 import um.edu.ar.catalogo_programacion2.domain.catalog.model.Professional;
@@ -19,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
+@Transactional
 class CatalogSnapshotReplacementTests {
 
     private static final Instant CREATED_AT = Instant.parse("2026-07-01T12:00:00Z");
@@ -78,6 +80,20 @@ class CatalogSnapshotReplacementTests {
         assertThat(professionalRepository.findById(15L)).isPresent();
         assertThat(scheduleRepository.findById(21L)).isPresent();
         assertVersion(6, previous.generatedAt());
+    }
+
+    @Test
+    void rejectsOlderSnapshotWithoutReplacingCurrentCatalog() {
+        CatedraSnapshot current = snapshotWithRecords(7);
+        snapshotStore.replaceSnapshot(current);
+
+        assertThatThrownBy(() -> snapshotStore.replaceSnapshot(snapshotWithRecords(6)))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("older");
+
+        assertThat(categoryRepository.findById(1L).orElseThrow().toDomain())
+            .isEqualTo(current.professionalCategories().getFirst());
+        assertVersion(7, current.generatedAt());
     }
 
     private void assertVersion(long expectedVersion, Instant expectedUpdatedAt) {

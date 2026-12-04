@@ -83,6 +83,19 @@ class CatalogoProgramacion2ApplicationTests {
             .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void exposesSynchronizationStatusOnlyToAuthenticatedUsers() throws Exception {
+        mockMvc.perform(get("/api/catalog/synchronization"))
+            .andExpect(status().isUnauthorized());
+
+        String validToken = createToken(Instant.now().plusSeconds(60), List.of("ROLE_USER"));
+        mockMvc.perform(get("/api/catalog/synchronization")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").exists())
+            .andExpect(jsonPath("$.currentCatalogVersion").value(0));
+    }
+
     private String createToken(Instant expiresAt, List<String> authorities) {
         // Esta clave solo existe en el perfil de pruebas y no se usa en ejecucion real.
         SecretKey key = new SecretKeySpec(TEST_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256");

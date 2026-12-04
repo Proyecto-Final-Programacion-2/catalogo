@@ -29,6 +29,12 @@ public class JpaCatalogSnapshotStore implements CatalogSnapshotStore {
     @Override
     @Transactional
     public void replaceSnapshot(CatedraSnapshot snapshot) {
+        CatalogSyncStateJpaEntity syncState = syncStateRepository.findByIdForUpdate(1)
+            .orElseThrow(() -> new IllegalStateException("Catalog sync state row is missing."));
+        if (snapshot.snapshotVersion() < syncState.toDomain().version()) {
+            throw new IllegalStateException("Fetched snapshot is older than the current local catalog version.");
+        }
+
         // Primero se eliminan las tablas dependientes; cualquier error revierte toda esta transacción.
         scheduleRepository.deleteAllInBatch();
         professionalRepository.deleteAllInBatch();
@@ -57,8 +63,6 @@ public class JpaCatalogSnapshotStore implements CatalogSnapshotStore {
         );
 
         // La versión se persiste al final y queda atómica con las tres colecciones.
-        CatalogSyncStateJpaEntity syncState = syncStateRepository.findById(1)
-            .orElseThrow(() -> new IllegalStateException("Catalog sync state row is missing."));
         syncState.update(new CatalogVersion(snapshot.snapshotVersion(), snapshot.generatedAt()));
     }
 }
