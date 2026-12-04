@@ -16,7 +16,7 @@ public interface SpringDataProfessionalRepository extends JpaRepository<Professi
         value = """
             select p from ProfessionalJpaEntity p
             where (:categoryId is null or p.categoryId = :categoryId)
-              and (:name is null
+              and (:name = ''
                    or locate(:name, lower(p.firstName)) > 0
                    or locate(:name, lower(p.lastName)) > 0
                    or locate(:name, lower(concat(p.firstName, concat(' ', p.lastName)))) > 0)
@@ -29,7 +29,7 @@ public interface SpringDataProfessionalRepository extends JpaRepository<Professi
         countQuery = """
             select count(p) from ProfessionalJpaEntity p
             where (:categoryId is null or p.categoryId = :categoryId)
-              and (:name is null
+              and (:name = ''
                    or locate(:name, lower(p.firstName)) > 0
                    or locate(:name, lower(p.lastName)) > 0
                    or locate(:name, lower(concat(p.firstName, concat(' ', p.lastName)))) > 0)

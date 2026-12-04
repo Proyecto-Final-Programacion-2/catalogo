@@ -98,6 +98,27 @@ class ProfessionalSearchTests {
     }
 
     @Test
+    void searchesWithoutNameFilter() {
+        ProfessionalCategory category = new ProfessionalCategory(
+            903L, "Odontologia", "Atencion dental", true, CREATED_AT, CREATED_AT
+        );
+        categoryRepository.saveAndFlush(new ProfessionalCategoryJpaEntity(category));
+        Professional professional = new Professional(
+            903L, category.id(), "Martin", "Lopez", true, CREATED_AT, CREATED_AT
+        );
+        professionalRepository.saveAndFlush(new ProfessionalJpaEntity(
+            professional,
+            categoryRepository.getReferenceById(category.id())
+        ));
+
+        var result = searchProfessionals.search(null, null, true, null, 0, 20);
+
+        assertThat(result.content())
+            .extracting(item -> item.id())
+            .contains(professional.id());
+    }
+
+    @Test
     void rejectsInvalidPaginationAndCategoryFilters() {
         assertThatThrownBy(() -> searchProfessionals.search(null, null, null, null, -1, 20))
             .isInstanceOf(IllegalArgumentException.class)

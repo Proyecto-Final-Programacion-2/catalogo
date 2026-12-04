@@ -36,7 +36,7 @@ public class JpaProfessionalSearchAdapter implements ProfessionalSearchPort {
     public ProfessionalSearchPage search(ProfessionalSearchCriteria criteria, int page, int size) {
         Page<ProfessionalJpaEntity> professionals = professionalRepository.search(
             criteria.categoryId(),
-            criteria.name(),
+            criteria.name() == null ? "" : criteria.name(),
             criteria.enabled(),
             criteria.availableOnDay(),
             PageRequest.of(page, size, Sort.by("lastName").ascending()
